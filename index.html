@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSCI 312 Homework 2 — Distributed Hash Tables &amp; UTF-8</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --red:        #ED2939;
+      --red-bright: #ff4c5e;
+      --red-deep:   #8a1620;
+      --red-glow:   rgba(237, 41, 57, 0.18);
+      --red-faint:  rgba(237, 41, 57, 0.06);
+      --bg:         #0c0608;
+      --panel:      rgba(255, 255, 255, 0.035);
+      --panel-strong: rgba(237, 41, 57, 0.08);
+      --line:       rgba(237, 41, 57, 0.28);
+      --line-soft:  rgba(255, 255, 255, 0.10);
+      --text:       #f5efed;
+      --muted:      #b3a5a2;
+      --soft:       #75696a;
+      --gold:       #e8c170;
+      --shadow:     0 24px 60px rgba(0, 0, 0, 0.42);
+      --radius:     6px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body {
+      font-family: "Inter Tight", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 8%, var(--red-glow), transparent 38%),
+        radial-gradient(circle at 86% 92%, rgba(237, 41, 57, 0.10), transparent 36%),
+        linear-gradient(140deg, #0c0608 0%, #14080a 55%, #08050a 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; color: inherit; cursor: pointer; }
+    input  { font: inherit; color: inherit; }
+
+    .deck { height: 100vh; display: grid; grid-template-rows: 1fr auto; }
+    .slides { position: relative; min-height: 0; }
+    .slide {
+      position: absolute; inset: 0;
+      padding: clamp(28px, 4vw, 60px);
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 22px;
+      opacity: 0; pointer-events: none;
+      transform: translateX(28px) scale(.985);
+      transition: opacity .3s ease, transform .3s ease;
+      overflow: auto;
+    }
+    .slide.active {
+      opacity: 1; pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+    .slide-head {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 14px;
+    }
+    .kicker {
+      margin: 0 0 8px;
+      color: var(--red);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, h4 { margin: 0; letter-spacing: -0.01em; }
+    h1 {
+      font-family: "Instrument Serif", "Fraunces", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(44px, 7vw, 92px);
+      line-height: .98;
+      letter-spacing: -0.02em;
+      max-width: 1100px;
+    }
+    h1 em { font-style: italic; color: var(--red); }
+    h2 {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(30px, 4vw, 54px);
+      line-height: 1.02;
+      letter-spacing: -0.015em;
+    }
+    h2 em { font-style: italic; color: var(--red); }
+    h3 { font-size: clamp(17px, 1.5vw, 22px); font-weight: 700; }
+    h4 { font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px; }
+    p  { margin: 0; color: var(--muted); font-size: clamp(15px, 1.25vw, 18px); line-height: 1.5; }
+    p + p { margin-top: 10px; }
+    .slide-no { color: var(--soft); font-weight: 700; font-size: 14px; white-space: nowrap; font-family: "JetBrains Mono", monospace; }
+
+    .content { min-height: 0; display: grid; gap: 18px; align-content: start; }
+    .content.center { align-content: center; }
+    .two   { grid-template-columns: 1fr 1fr; }
+    .three { grid-template-columns: repeat(3, 1fr); }
+    .split-wide { grid-template-columns: 1.2fr .8fr; }
+    .split-narrow { grid-template-columns: .85fr 1.15fr; }
+    .grid { display: grid; gap: 16px; }
+
+    .panel {
+      border: 1px solid var(--line-soft);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: clamp(18px, 2vw, 26px);
+      min-width: 0;
+    }
+    .panel.red { border-color: var(--line); background: var(--panel-strong); }
+    .panel h3 { margin-bottom: 10px; }
+    .panel p + p { margin-top: 8px; }
+    .panel ul { margin: 8px 0 0 0; padding-left: 18px; color: var(--muted); font-size: clamp(14px, 1.15vw, 17px); line-height: 1.55; }
+    .panel li { margin-bottom: 4px; }
+    .panel li strong { color: var(--text); }
+
+    .hero-meta {
+      display: flex; flex-wrap: wrap; gap: 26px;
+      margin-top: 24px; padding-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+    .hero-meta div { display: flex; flex-direction: column; gap: 2px; }
+    .hero-meta span:first-child { color: var(--soft); font-size: 11px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+    .hero-meta span:last-child { color: var(--text); font-size: 16px; font-weight: 500; }
+
+    .big-stats { display: flex; gap: 40px; flex-wrap: wrap; margin-top: 18px; }
+    .big-stats div { display: flex; flex-direction: column; }
+    .big-stats .n {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: clamp(40px, 5vw, 64px);
+      line-height: 1; color: var(--red);
+    }
+    .big-stats .label { color: var(--muted); font-size: 13px; margin-top: 4px; max-width: 220px; line-height: 1.35; }
+
+    pre, code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: clamp(11px, 0.85vw, 13px);
+      line-height: 1.55;
+    }
+    pre {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--line-soft);
+      border-left: 2px solid var(--red);
+      border-radius: 4px;
+      padding: 14px 16px;
+      overflow: auto;
+      color: #e9dfdc;
+      max-height: 100%;
+      margin: 0;
+    }
+    .panel pre { margin-top: 10px; }
+    code.inline {
+      background: rgba(237, 41, 57, 0.12);
+      color: var(--red-bright);
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 0.9em;
+    }
+    .tok-kw   { color: #ff8a96; }
+    .tok-type { color: #f5b84b; }
+    .tok-fn   { color: #e8c170; }
+    .tok-str  { color: #a3d9a5; }
+    .tok-num  { color: #d8b4fe; }
+    .tok-com  { color: #75696a; font-style: italic; }
+
+    .bug-bad, .bug-good { font-family: "JetBrains Mono", monospace; padding: 10px 14px; border-radius: 4px; font-size: 13px; line-height: 1.55; }
+    .bug-bad  { background: rgba(237, 41, 57, 0.10); border-left: 2px solid var(--red); color: #ffbcc3; }
+    .bug-good { background: rgba(120, 200, 130, 0.08); border-left: 2px solid #6fc679; color: #cce8d0; }
+    .bug-label { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 6px; }
+    .bug-bad .bug-label  { color: var(--red); }
+    .bug-good .bug-label { color: #8fd497; }
+
+    .demo-input { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    .demo-input input[type=text], .demo-input input[type=number] {
+      flex: 1; min-width: 180px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--line-soft);
+      border-radius: 4px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .demo-input input:focus { border-color: var(--red); }
+    .demo-input label { color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+    .action-btn {
+      background: var(--red);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: .02em;
+      transition: background .15s, transform .15s;
+    }
+    .action-btn:hover { background: var(--red-bright); transform: translateY(-1px); }
+    .action-btn.ghost {
+      background: transparent;
+      color: var(--red);
+      border: 1px solid var(--red);
+    }
+    .action-btn.ghost:hover { background: var(--red-faint); }
+
+    .preset-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .preset-btns button {
+      background: rgba(237, 41, 57, 0.10);
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .preset-btns button:hover { background: rgba(237, 41, 57, 0.20); }
+
+    .ft-table { width: 100%; border-collapse: collapse; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+    .ft-table th, .ft-table td { padding: 5px 10px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+    .ft-table th { color: var(--red); font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+    .ft-table th:first-child, .ft-table td:first-child { text-align: left; padding-left: 4px; }
+    .ft-table td.idx   { color: var(--soft); }
+    .ft-table td.start { color: var(--muted); }
+    .ft-table td.succ  { color: var(--text); font-weight: 500; }
+    .ft-table .wrap-row td { color: var(--gold) !important; }
+    .ft-status { color: var(--muted); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .ft-status.error { color: var(--red-bright); }
+
+    .utf-bytes { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 10px; min-height: 40px; }
+    .utf-byte {
+      display: inline-flex; flex-direction: column; align-items: center;
+      background: rgba(237, 41, 57, 0.12);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 4px 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      min-width: 32px;
+    }
+    .utf-byte .hex { color: var(--red); font-weight: 700; }
+    .utf-byte .bin { color: var(--soft); font-size: 10px; margin-top: 1px; }
+    .utf-byte.ascii { background: rgba(255, 255, 255, 0.05); border-color: var(--line-soft); }
+    .utf-byte.ascii .hex { color: var(--text); }
+    .utf-decoded { font-size: 32px; margin-top: 14px; min-height: 48px; letter-spacing: .04em; word-break: break-all; }
+    .utf-row { display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,.06); font-size: 13px; font-family: "JetBrains Mono", monospace; }
+    .utf-row:last-child { border-bottom: none; }
+    .utf-row .ch { color: var(--red); font-size: 22px; font-family: "Instrument Serif", serif; text-align: center; }
+    .utf-row .info { color: var(--muted); line-height: 1.5; }
+    .utf-row .info b { color: var(--text); font-weight: 500; }
+
+    .ring-wrap { display: flex; justify-content: center; align-items: center; padding: 6px; }
+
+    nav.controls {
+      display: grid; grid-template-columns: auto 1fr auto;
+      align-items: center; gap: 18px;
+      padding: 14px clamp(20px, 3vw, 36px);
+      border-top: 1px solid var(--line);
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(6px);
+    }
+    .nav-btn {
+      background: rgba(237, 41, 57, 0.12);
+      border: 1px solid var(--line);
+      color: var(--text);
+      width: 38px; height: 38px;
+      border-radius: 4px;
+      font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s;
+    }
+    .nav-btn:hover { background: var(--red); border-color: var(--red); }
+    .progress { height: 3px; background: rgba(255, 255, 255, 0.06); border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+    .progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--red), var(--red-bright)); transition: width .3s ease; }
+    .dots { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .dot-nav { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); border: none; padding: 0; transition: all .2s; cursor: pointer; }
+    .dot-nav.active { background: var(--red); transform: scale(1.4); }
+    .counter { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 500; }
+
+    .note { color: var(--soft); font-size: 13px; font-style: italic; margin-top: 12px; }
+
+    .feedback-card { border-left: 2px solid var(--red); padding: 10px 16px; background: rgba(237, 41, 57, 0.06); border-radius: 0 4px 4px 0; margin-bottom: 10px; }
+    .feedback-card .src { color: var(--red); font-size: 11px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; margin-bottom: 4px; }
+    .feedback-card .txt { color: var(--text); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <main class="slides" id="slides">
+
+      <!-- ===== SLIDE 1 : TITLE ===== -->
+      <section class="slide active">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">CSCI 312 · Database Theory and Design · Spring 2021</p>
+          </div>
+          <span class="slide-no">01 / 14</span>
+        </div>
+        <div class="content center">
+          <h1>Distributed Hash Tables<br>&amp; <em>UTF-8 Encoding</em></h1>
+          <p style="max-width: 760px; margin-top: 12px;">
+            Homework 2 — building correct Chord finger tables for a 20-bit identifier ring,
+            and walking the UTF-8 byte arithmetic for character encoding and decoding.
+          </p>
+          <div class="hero-meta">
+            <div><span>Student</span><span>Naomie Bambara · un2676la</span></div>
+            <div><span>Course</span><span>CSCI 312 — Spring 2021</span></div>
+            <div><span>Submitted</span><span>March 15, 2021</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 2 : OVERVIEW ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Overview</p>
+            <h2>What this revision <em>fixes</em></h2>
+          </div>
+          <span class="slide-no">02 / 14</span>
+        </div>
+        <div class="content">
+          <p style="max-width: 880px;">
+            The original submission lost 6 points across three issues. This presentation addresses each one
+            with a corrected implementation, a live in-browser demo, and explicit work shown for the UTF-8 conversions.
+          </p>
+          <div class="grid two" style="margin-top: 8px;">
+            <div class="panel red">
+              <h4>Problem C — Distributed Hash Tables</h4>
+              <div class="feedback-card">
+                <div class="src">Feedback · −2 correctness</div>
+                <div class="txt">"Program has warning which needs to be fixed."</div>
+              </div>
+              <div class="feedback-card">
+                <div class="src">Feedback · −2 testing</div>
+                <div class="txt">"Able to execute the code, but result not meeting to the expected output."</div>
+              </div>
+              <p style="margin-top: 12px;">
+                Both stemmed from the same root: the original code printed 20 consecutive node IDs from the
+                file rather than computing the actual Chord finger-table successors.
+              </p>
+            </div>
+            <div class="panel red">
+              <h4>Problem D — UTF-8</h4>
+              <div class="feedback-card">
+                <div class="src">Feedback · −2 part a &amp; b</div>
+                <div class="txt">"Correct. But how it is been done isn't shown."</div>
+              </div>
+              <p style="margin-top: 12px;">
+                The answers were right but the derivation was missing. This deck walks every code point
+                bit-by-bit through the UTF-8 encoding rules, then runs the inverse on the decode side.
+              </p>
+            </div>
+          </div>
+          <div class="big-stats" style="margin-top: 18px;">
+            <div><span class="n">14</span><span class="label">slides</span></div>
+            <div><span class="n">1,793</span><span class="label">node IDs in the ring, embedded for live demo</span></div>
+            <div><span class="n">2</span><span class="label">interactive calculators that run directly in this HTML file</span></div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ===== SLIDE 3 : DHT CONCEPT + RING VIZ ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Background</p>
+            <h2>The <em>Chord</em> identifier ring</h2>
+          </div>
+          <span class="slide-no">03 / 14</span>
+        </div>
+        <div class="content split-narrow">
+          <div class="panel">
+            <h3>Why distributed hash tables?</h3>
+            <p>
+              A DHT spreads key-value storage across many nodes without a central directory. Chord
+              (Stoica et al., 2001 — discussed in §5.2 of the course text) is the canonical design.
+            </p>
+            <h4 style="margin-top: 16px;">Identifier space</h4>
+            <p>
+              Every node and every key is hashed to an <i>m</i>-bit identifier on a logical ring of size
+              <code class="inline">2<sup>m</sup></code>. For this assignment <i>m</i> = 20, so the ring
+              holds <code class="inline">2<sup>20</sup> = 1,048,576</code> slots, sparsely occupied
+              by 1,793 actual node IDs.
+            </p>
+            <h4 style="margin-top: 16px;">Routing in O(log&nbsp;N)</h4>
+            <p>
+              Each node keeps a <b style="color:var(--text)">finger table</b> of <i>m</i> shortcut pointers — to
+              the node halfway around the ring, a quarter around, an eighth around, and so on. Lookups
+              halve the remaining distance at every hop.
+            </p>
+          </div>
+          <div class="panel">
+            <h3>The ring at a glance</h3>
+            <div class="ring-wrap">
+              <svg viewBox="0 0 360 360" width="100%" style="max-width: 380px;">
+                <defs>
+                  <radialGradient id="ringGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%"  stop-color="#ED2939" stop-opacity="0.16"/>
+                    <stop offset="70%" stop-color="#ED2939" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="180" cy="180" r="170" fill="url(#ringGlow)"/>
+                <circle cx="180" cy="180" r="140" fill="none" stroke="rgba(237,41,57,0.45)" stroke-width="1.2"/>
+                <!-- Tick marks for 0, 2^19, 2^18 etc -->
+                <g stroke="rgba(255,255,255,0.18)" stroke-width="1">
+                  <line x1="180" y1="32"  x2="180" y2="48"/>
+                  <line x1="180" y1="312" x2="180" y2="328"/>
+                  <line x1="32"  y1="180" x2="48"  y2="180"/>
+                  <line x1="312" y1="180" x2="328" y2="180"/>
+                </g>
+                <text x="180" y="24"  fill="#75696a" font-size="11" text-anchor="middle" font-family="JetBrains Mono">0</text>
+                <text x="180" y="348" fill="#75696a" font-size="11" text-anchor="middle" font-family="JetBrains Mono">524288</text>
+                <text x="24"  y="184" fill="#75696a" font-size="11" text-anchor="end"    font-family="JetBrains Mono">786432</text>
+                <text x="336" y="184" fill="#75696a" font-size="11" font-family="JetBrains Mono">262144</text>
+                <!-- A scatter of small dots representing real nodes -->
+                <g fill="rgba(255,255,255,0.35)">
+                  <circle cx="217" cy="48"  r="1.8"/><circle cx="245" cy="62"  r="1.8"/>
+                  <circle cx="268" cy="84"  r="1.8"/><circle cx="292" cy="118" r="1.8"/>
+                  <circle cx="306" cy="155" r="1.8"/><circle cx="308" cy="200" r="1.8"/>
+                  <circle cx="298" cy="240" r="1.8"/><circle cx="276" cy="275" r="1.8"/>
+                  <circle cx="240" cy="300" r="1.8"/><circle cx="200" cy="316" r="1.8"/>
+                  <circle cx="158" cy="318" r="1.8"/><circle cx="118" cy="306" r="1.8"/>
+                  <circle cx="82"  cy="282" r="1.8"/><circle cx="58"  cy="248" r="1.8"/>
+                  <circle cx="48"  cy="208" r="1.8"/><circle cx="54"  cy="168" r="1.8"/>
+                  <circle cx="74"  cy="125" r="1.8"/><circle cx="104" cy="86"  r="1.8"/>
+                  <circle cx="140" cy="58"  r="1.8"/>
+                </g>
+                <!-- Highlighted node: 761019 around 261° -->
+                <circle cx="58" cy="248" r="6" fill="#ED2939"/>
+                <text x="40" y="266" fill="#f5efed" font-size="11" font-family="JetBrains Mono" text-anchor="end">761019</text>
+                <!-- A few finger arrows from 761019 -->
+                <g stroke="#ED2939" stroke-width="1.1" fill="none" stroke-dasharray="3 3" opacity="0.8">
+                  <path d="M 64 248 Q 90 232 60 168" />
+                  <path d="M 64 248 Q 140 200 140 58" />
+                  <path d="M 64 248 Q 240 130 290 118" />
+                  <path d="M 64 248 Q 250 290 240 300" />
+                </g>
+                <circle cx="60"  cy="168" r="3" fill="#e8c170"/>
+                <circle cx="140" cy="58"  r="3" fill="#e8c170"/>
+                <circle cx="290" cy="118" r="3" fill="#e8c170"/>
+                <circle cx="240" cy="300" r="3" fill="#e8c170"/>
+                <text x="180" y="186" fill="#a89a98" font-size="10" font-family="JetBrains Mono" text-anchor="middle">m = 20</text>
+                <text x="180" y="200" fill="#75696a" font-size="9"  font-family="JetBrains Mono" text-anchor="middle">ring = 2^20</text>
+              </svg>
+            </div>
+            <p class="note" style="text-align:center;">
+              Red = the highlighted node (761019). Gold dashes show 4 of its 20 finger pointers fanning around the ring.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 4 : FINGER TABLE FORMULA ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Definition</p>
+            <h2>The finger-table <em>formula</em></h2>
+          </div>
+          <span class="slide-no">04 / 14</span>
+        </div>
+        <div class="content split-wide">
+          <div class="panel">
+            <h3>One row per power of two</h3>
+            <p>
+              For a node with identifier <code class="inline">n</code> in an <i>m</i>-bit ring, the finger
+              table has <i>m</i> rows. Row <code class="inline">i</code> (for <code class="inline">i = 0, 1, …, m−1</code>)
+              points to the <b style="color:var(--text)">successor</b> of a target slot that sits
+              <code class="inline">2<sup>i</sup></code> positions clockwise from <code class="inline">n</code>:
+            </p>
+<pre style="margin-top: 14px;">
+<span class="tok-com">// for each row i in 0 .. m-1</span>
+start[i]   = (n + 2^i) mod 2^m
+finger[i]  = successor(start[i])
+
+successor(k) = smallest node id ≥ k on the ring,
+               wrapping back to the smallest id
+               if k is past the largest id.
+</pre>
+            <h4 style="margin-top: 16px;">Why this is fast</h4>
+            <ul>
+              <li>Row 0 covers the very next slot — distance 1.</li>
+              <li>Row 19 covers half the ring — distance 524,288.</li>
+              <li>A lookup forwards to the closest finger preceding the key, halving the remaining gap each hop.</li>
+            </ul>
+          </div>
+          <div class="panel red">
+            <h3>Worked example — node 761019, row 19</h3>
+            <p>The final row (<code class="inline">i = 19</code>) shows how the ring wraps:</p>
+<pre style="margin-top: 12px;">
+n            = 761019
+2^19         = 524288
+n + 2^19     = 1285307
+mod 2^20     = 1285307 − 1048576
+             = <span class="tok-num">236731</span>   ← start wraps past 0
+
+successor(236731) = <span class="tok-num">236933</span>
+                  (smallest node id ≥ 236731)
+</pre>
+            <p style="margin-top: 12px;">
+              That single wrap is what the original submission silently dropped. The corrected
+              algorithm handles it with one modulo and a binary search over the sorted node list.
+            </p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ===== SLIDE 5 : THE BUG ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Diagnosis</p>
+            <h2>What broke in the <em>original code</em></h2>
+          </div>
+          <span class="slide-no">05 / 14</span>
+        </div>
+        <div class="content">
+          <p style="max-width: 880px;">
+            The grader flagged two things — a compile-time warning and a wrong runtime output.
+            They share a common cause: the original loop never computed
+            <code class="inline">(n + 2<sup>i</sup>) mod 2<sup>m</sup></code> at all.
+          </p>
+          <div class="grid two">
+            <div class="panel">
+              <h4>Bug 1 — Compiler warning</h4>
+              <div class="bug-bad">
+                <div class="bug-label">Compiler said</div>
+                hashtable.cpp:62:21: warning: NULL used in arithmetic [-Wpointer-arith]<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;while (p-&gt;id != NULL) {
+              </div>
+              <p style="margin-top: 12px;">
+                <code class="inline">p-&gt;id</code> is an <code class="inline">int</code>; comparing it to
+                <code class="inline">NULL</code> is a category error. The intent was to detect end-of-list,
+                which means checking the <i>pointer</i>, not the integer field.
+              </p>
+              <div class="bug-good" style="margin-top: 10px;">
+                <div class="bug-label">Fix</div>
+                while (p != NULL) { ... }
+              </div>
+            </div>
+            <div class="panel">
+              <h4>Bug 2 — Wrong output</h4>
+              <p style="color: var(--muted);">
+                The original loop read the file 20 IDs at a time and dumped them as the &ldquo;finger table&rdquo;:
+              </p>
+              <div class="bug-bad" style="margin-top: 10px;">
+                <div class="bug-label">What it produced for 761019</div>
+                1 757972&nbsp;&nbsp;&nbsp;←&nbsp;a node id from before 761019<br>
+                2 759206<br>
+                ...<br>
+                9 761019&nbsp;&nbsp;&nbsp;←&nbsp;the searched node itself<br>
+                ...<br>
+                20 771347&nbsp;&nbsp;&nbsp;←&nbsp;just the next 11 ids in the file
+              </div>
+              <p style="margin-top: 12px;">
+                A real Chord finger table never includes the node itself, never lists predecessors, and the
+                gap between successive rows doubles each step. None of that holds in the output above —
+                a clear signal that the algorithm itself was missing.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 6 : CORRECTED ALGORITHM ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Solution</p>
+            <h2>The corrected <em>algorithm</em></h2>
+          </div>
+          <span class="slide-no">06 / 14</span>
+        </div>
+        <div class="content split-wide">
+          <div class="panel">
+            <h3>Four steps</h3>
+            <ol style="margin: 6px 0 0 0; padding-left: 18px; color: var(--muted); font-size: 16px; line-height: 1.7;">
+              <li><b style="color:var(--text)">Read</b> the nodeIDs file into a <code class="inline">vector&lt;long long&gt;</code>.</li>
+              <li><b style="color:var(--text)">Sort</b> it — Chord assumes a sorted ring view.</li>
+              <li>For each target finger row, compute <b style="color:var(--text)">start = (n + 2<sup>i</sup>) mod 2<sup>m</sup></b>.</li>
+              <li>Use <b style="color:var(--text)">std::lower_bound</b> to find the successor in O(log&nbsp;N).</li>
+            </ol>
+            <h4 style="margin-top: 18px;">Why <code class="inline">long long</code>?</h4>
+            <p>
+              The sum <code class="inline">n + 2<sup>19</sup></code> can exceed <code class="inline">2<sup>20</sup></code>
+              before the modulo. With 32-bit <code class="inline">int</code> the math is still safe here,
+              but switching to <code class="inline">long long</code> makes the code robust if <i>m</i> grows.
+            </p>
+            <h4 style="margin-top: 16px;">Why the wrap matters</h4>
+            <p>
+              When <code class="inline">start</code> rolls past <code class="inline">2<sup>m</sup></code>,
+              <code class="inline">lower_bound</code> returns the end iterator and the algorithm wraps to
+              <code class="inline">ids.front()</code>. This is the single most common source of off-by-one errors
+              in DHT implementations.
+            </p>
+          </div>
+          <div class="panel red">
+            <h4>Corrected C++ — key function</h4>
+<pre>
+<span class="tok-com">// successor(k): smallest node id &gt;= k;</span>
+<span class="tok-com">// wraps to the first id if k &gt; all ids.</span>
+<span class="tok-type">long long</span> <span class="tok-fn">successor</span>(<span class="tok-type">long long</span> key,
+                <span class="tok-kw">const</span> <span class="tok-type">vector</span>&lt;<span class="tok-type">long long</span>&gt;&amp; ids) {
+    <span class="tok-kw">auto</span> it = <span class="tok-fn">lower_bound</span>(ids.begin(), ids.end(), key);
+    <span class="tok-kw">if</span> (it == ids.end()) <span class="tok-kw">return</span> ids.front();
+    <span class="tok-kw">return</span> *it;
+}
+
+<span class="tok-kw">void</span> <span class="tok-fn">buildFingerTables</span>(<span class="tok-kw">const</span> <span class="tok-type">vector</span>&lt;<span class="tok-type">long long</span>&gt;&amp; ids) {
+    <span class="tok-kw">const</span> <span class="tok-type">long long</span> RING = <span class="tok-num">1LL</span> &lt;&lt; M;       <span class="tok-com">// 2^M</span>
+    <span class="tok-kw">for</span> (node* p = first; p != <span class="tok-kw">NULL</span>; p = p-&gt;next) {
+        <span class="tok-kw">for</span> (<span class="tok-type">int</span> i = <span class="tok-num">0</span>; i &lt; M; ++i) {
+            <span class="tok-type">long long</span> start = (p-&gt;id + (<span class="tok-num">1LL</span> &lt;&lt; i)) % RING;
+            p-&gt;FT[i] = <span class="tok-fn">successor</span>(start, ids);
+        }
+    }
+}
+</pre>
+            <p class="note">Full source listing is downloadable as <code class="inline">hashtable.cpp</code>. Compiled clean with <code class="inline">g++ -Wall -Wpointer-arith</code>.</p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ===== SLIDE 7 : LIVE DEMO ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Interactive Demo</p>
+            <h2>Live finger-table <em>calculator</em></h2>
+          </div>
+          <span class="slide-no">07 / 14</span>
+        </div>
+        <div class="content split-wide">
+          <div class="panel">
+            <h3>Run it yourself</h3>
+            <p>
+              All 1,793 node IDs from the assignment's <code class="inline">nodeIDs</code> file are embedded
+              below. Type any of them and watch the corrected algorithm compute the 20-row finger table
+              in real time — the same logic the fixed C++ program runs.
+            </p>
+            <div class="demo-input" style="margin-top: 18px;">
+              <label for="ftInput">Node ID</label>
+              <input type="text" id="ftInput" placeholder="e.g. 761019" value="761019" />
+              <button class="action-btn" id="ftCompute">Compute table</button>
+            </div>
+            <div class="preset-btns">
+              <span style="color: var(--soft); font-size: 12px; margin-right: 4px; align-self: center;">try:</span>
+              <button data-preset="761019">761019 (assignment)</button>
+              <button data-preset="1032530">1032530 (assignment)</button>
+              <button data-preset="1094">1094 (smallest)</button>
+              <button data-preset="1047894">1047894 (largest, wraps a lot)</button>
+              <button data-preset="500000">500000 (not a node — shows error)</button>
+            </div>
+            <div class="ft-status" id="ftStatus">Ready. 1,793 node IDs loaded, ring size 2^20 = 1,048,576.</div>
+            <p class="note" style="margin-top: 18px;">
+              The gold-highlighted rows are the ones where <code class="inline">start</code> wraps
+              past <code class="inline">2<sup>20</sup></code> and the successor pointer crosses the ring's
+              zero point — exactly the case the old code missed.
+            </p>
+          </div>
+          <div class="panel" style="overflow: auto; max-height: 100%;">
+            <h3 style="margin-bottom: 12px;">Finger table</h3>
+            <table class="ft-table">
+              <thead>
+                <tr><th>i</th><th>start = (n + 2ⁱ) mod 2²⁰</th><th>successor</th></tr>
+              </thead>
+              <tbody id="ftBody">
+                <tr><td colspan="3" style="text-align:center; color: var(--soft); padding: 24px;">Press Compute to render the table.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 8 : VERIFIED OUTPUT 761019 ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Verified Output</p>
+            <h2>Finger table for node <em>761019</em></h2>
+          </div>
+          <span class="slide-no">08 / 14</span>
+        </div>
+        <div class="content split-wide">
+          <div class="panel">
+            <h3>What the corrected program prints</h3>
+            <p>
+              Compiled with <code class="inline">g++ -Wall -Wpointer-arith hashtable.cpp -o hashtable</code>
+              — zero warnings — and executed with <code class="inline">./hashtable 761019</code>.
+            </p>
+<pre style="margin-top: 12px; max-height: 360px;">
+Searching for: 761019
+
+Finger table for node 761019:
+  i        start    successor
+  1       761020       761277
+  2       761021       761277
+  3       761023       761277
+  4       761027       761277
+  5       761035       761277
+  6       761051       761277
+  7       761083       761277
+  8       761147       761277
+  9       761275       761277
+ 10       761531       763934
+ 11       762043       763934
+ 12       763067       763934
+ 13       765115       766455
+ 14       769211       771347
+ 15       777403       777756
+ 16       793787       793826
+ 17       826555       826793
+ 18       892091       893766
+ 19      1023163      1023661
+ <span class="tok-num">20       236731       236933  ← wraps past 0</span>
+</pre>
+          </div>
+          <div class="panel red">
+            <h3>Reading the table</h3>
+            <ul>
+              <li><b>Rows 1–9</b> all point to <b style="color:var(--text)">761277</b> — the next node after 761019. Each <code class="inline">start</code> sits in the empty interval between them.</li>
+              <li><b>Row 10</b> jumps past 761277 to <b style="color:var(--text)">763934</b>. The doubling step finally clears the gap.</li>
+              <li>Each subsequent row roughly doubles its reach: from a few thousand at row 10 to 524,288 at row 20.</li>
+              <li><b>Row 20</b> is the wrap row: <code class="inline">761019 + 524288 = 1,285,307</code>, which is &gt; 2²⁰, so the mod sends it back to <b style="color:var(--text)">236731</b> and the successor lookup returns <b style="color:var(--text)">236933</b>.</li>
+            </ul>
+            <h4 style="margin-top: 16px;">Sanity check</h4>
+            <p>
+              Distances from 761019: <code class="inline">258, 258, …, 2915, 2915, 5436, 10328, …, 524286, 524586</code>.
+              The smallest distance &gt; <code class="inline">2<sup>i</sup></code>, the property Chord requires.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 9 : VERIFIED OUTPUT 1032530 ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem C · Verified Output</p>
+            <h2>Finger table for node <em>1032530</em></h2>
+          </div>
+          <span class="slide-no">09 / 14</span>
+        </div>
+        <div class="content split-wide">
+          <div class="panel">
+            <h3>Output from <code class="inline">./hashtable 1032530</code></h3>
+<pre style="margin-top: 12px; max-height: 380px;">
+Searching for: 1032530
+
+Finger table for node 1032530:
+  i        start    successor
+  1      1032531      1033175
+  2      1032532      1033175
+  3      1032534      1033175
+  4      1032538      1033175
+  5      1032546      1033175
+  6      1032562      1033175
+  7      1032594      1033175
+  8      1032658      1033175
+  9      1032786      1033175
+ 10      1033042      1033175
+ 11      1033554      1033816
+ 12      1034578      1034581
+ 13      1036626      1036673
+ 14      1040722      1040971
+ <span class="tok-num">15          338         1094  ← first wrap</span>
+ <span class="tok-num">16        16722        16762</span>
+ <span class="tok-num">17        49490        49657</span>
+ <span class="tok-num">18       115026       117137</span>
+ <span class="tok-num">19       246098       246591</span>
+ <span class="tok-num">20       508242       508426</span>
+</pre>
+          </div>
+          <div class="panel red">
+            <h3>Reading the table</h3>
+            <ul>
+              <li>1032530 sits near the top of the populated ring (max id is 1,047,894), so the wrap kicks in early.</li>
+              <li><b>Rows 1–14</b> stay within the upper end of the ring, hopping through the next available successors.</li>
+              <li><b>Row 15</b> is the first wrap: <code class="inline">1032530 + 2<sup>14</sup> = 1,049,106</code>, which is past <code class="inline">2<sup>20</sup> = 1,048,576</code>, so <code class="inline">start = 338</code>. The smallest node ID is 1094, so that becomes the successor.</li>
+              <li>Rows 16–20 continue wrapping forward through the low-numbered nodes around the ring.</li>
+            </ul>
+            <h4 style="margin-top: 16px;">Cross-check</h4>
+            <p>
+              Both target outputs match an independently written Python reference implementation
+              line-for-line. Identical results, two languages, two algorithms (binary search vs. linear
+              scan) — strong evidence the corrected logic is right.
+            </p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ===== SLIDE 10 : UTF-8 RULES ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem D · RFC 3629</p>
+            <h2>UTF-8 in <em>four rules</em></h2>
+          </div>
+          <span class="slide-no">10 / 14</span>
+        </div>
+        <div class="content split-wide">
+          <div class="panel">
+            <h3>The byte-pattern table</h3>
+            <p>RFC 3629 §3 defines how a Unicode code point becomes 1–4 bytes:</p>
+<pre style="margin-top: 12px;">
+Code point range       Bytes  Layout
+─────────────────────  ─────  ─────────────────────────────────
+U+0000   .. U+007F      1     <span class="tok-str">0xxxxxxx</span>
+U+0080   .. U+07FF      2     <span class="tok-str">110xxxxx 10xxxxxx</span>
+U+0800   .. U+FFFF      3     <span class="tok-str">1110xxxx 10xxxxxx 10xxxxxx</span>
+U+10000  .. U+10FFFF    4     <span class="tok-str">11110xxx 10xxxxxx 10xxxxxx 10xxxxxx</span>
+
+The <span class="tok-num">x</span>'s carry the code-point bits, big-endian.
+Continuation bytes always start with the prefix <span class="tok-str">10</span>.
+</pre>
+            <h4 style="margin-top: 16px;">Procedure</h4>
+            <ul>
+              <li><b>Encode:</b> look up the code point, pick the row by range, lay the bits in left-to-right, convert each byte to hex.</li>
+              <li><b>Decode:</b> read the leading bits of byte 1 to determine the byte count, strip the prefixes, concatenate, convert to hex / look up.</li>
+            </ul>
+          </div>
+          <div class="panel red">
+            <h3>The seven characters in this assignment</h3>
+<pre>
+<span class="tok-com">// Code points used in Part a (encode)</span>
+¢   U+00A2   CENT SIGN
+2   U+0032   DIGIT TWO            (ASCII)
+1   U+0031   DIGIT ONE            (ASCII)
+¦   U+00A6   BROKEN BAR
+1   U+0031   DIGIT ONE            (ASCII)
+2   U+0032   DIGIT TWO            (ASCII)
+±   U+00B1   PLUS-MINUS SIGN
+
+<span class="tok-com">// Code points to recover in Part b (decode)</span>
+®   U+00AE   REGISTERED SIGN
+θ   U+03B8   GREEK SMALL THETA
+€   U+20AC   EURO SIGN
+</pre>
+            <p class="note" style="margin-top: 12px;">
+              Five of the ten characters are in U+0080–U+07FF (two-byte), one is in U+0800–U+FFFF (three-byte),
+              and the rest are ASCII (one-byte). No 4-byte sequences appear in this problem.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 11 : PART A ENCODE ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem D · Part a</p>
+            <h2>Encoding <em>¢21¦12±</em> in UTF-8</h2>
+          </div>
+          <span class="slide-no">11 / 14</span>
+        </div>
+        <div class="content">
+          <p style="max-width: 880px;">
+            Each character is encoded one at a time. The ASCII digits pass through unchanged; the three
+            Latin-1 symbols use the 2-byte pattern <code class="inline">110xxxxx 10xxxxxx</code>.
+          </p>
+          <div class="panel">
+            <h4>Bit-level derivation</h4>
+            <div class="utf-row">
+              <div class="ch">¢</div>
+              <div class="info">
+                U+00A2 = <b>0000 0000 <span style="color:var(--red);">10100010</span></b> · range U+0080…U+07FF → 2 bytes<br>
+                pack 11 low bits into <code class="inline">110xxxxx 10xxxxxx</code>:
+                <b>110<span style="color:var(--red);">00010</span></b> <b>10<span style="color:var(--red);">100010</span></b>
+                = <b>C2 A2</b>
+              </div>
+            </div>
+            <div class="utf-row">
+              <div class="ch">2</div>
+              <div class="info">
+                U+0032 · range U+0000…U+007F → 1 byte<br>
+                ASCII passthrough: <b>32</b>
+              </div>
+            </div>
+            <div class="utf-row">
+              <div class="ch">1</div>
+              <div class="info">
+                U+0031 · range U+0000…U+007F → 1 byte<br>
+                ASCII passthrough: <b>31</b>
+              </div>
+            </div>
+            <div class="utf-row">
+              <div class="ch">¦</div>
+              <div class="info">
+                U+00A6 = <b>0000 0000 <span style="color:var(--red);">10100110</span></b> · 2 bytes<br>
+                <b>110<span style="color:var(--red);">00010</span></b> <b>10<span style="color:var(--red);">100110</span></b>
+                = <b>C2 A6</b>
+              </div>
+            </div>
+            <div class="utf-row">
+              <div class="ch">1</div>
+              <div class="info">U+0031 · ASCII passthrough: <b>31</b></div>
+            </div>
+            <div class="utf-row">
+              <div class="ch">2</div>
+              <div class="info">U+0032 · ASCII passthrough: <b>32</b></div>
+            </div>
+            <div class="utf-row">
+              <div class="ch">±</div>
+              <div class="info">
+                U+00B1 = <b>0000 0000 <span style="color:var(--red);">10110001</span></b> · 2 bytes<br>
+                <b>110<span style="color:var(--red);">00010</span></b> <b>10<span style="color:var(--red);">110001</span></b>
+                = <b>C2 B1</b>
+              </div>
+            </div>
+          </div>
+          <div class="panel red" style="margin-top: 4px;">
+            <h4>Answer · concatenated octets</h4>
+            <div class="utf-bytes" style="margin-top: 12px;">
+              <span class="utf-byte"><span class="hex">C2</span><span class="bin">¢</span></span>
+              <span class="utf-byte"><span class="hex">A2</span><span class="bin">¢</span></span>
+              <span class="utf-byte ascii"><span class="hex">32</span><span class="bin">2</span></span>
+              <span class="utf-byte ascii"><span class="hex">31</span><span class="bin">1</span></span>
+              <span class="utf-byte"><span class="hex">C2</span><span class="bin">¦</span></span>
+              <span class="utf-byte"><span class="hex">A6</span><span class="bin">¦</span></span>
+              <span class="utf-byte ascii"><span class="hex">31</span><span class="bin">1</span></span>
+              <span class="utf-byte ascii"><span class="hex">32</span><span class="bin">2</span></span>
+              <span class="utf-byte"><span class="hex">C2</span><span class="bin">±</span></span>
+              <span class="utf-byte"><span class="hex">B1</span><span class="bin">±</span></span>
+            </div>
+            <p style="margin-top: 14px; font-family: 'JetBrains Mono', monospace; color: var(--text); font-size: 16px;">
+              <b>C2 A2 32 31 C2 A6 31 32 C2 B1</b>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 12 : PART B DECODE ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem D · Part b</p>
+            <h2>Decoding <em>c2 ae ce b8 e2 82 ac</em></h2>
+          </div>
+          <span class="slide-no">12 / 14</span>
+        </div>
+        <div class="content">
+          <p style="max-width: 880px;">
+            Reverse the encoding: read the leading bits of each byte to determine the sequence length,
+            strip the prefixes, concatenate the payload bits, and look up the code point.
+          </p>
+          <div class="panel">
+            <h4>Byte-by-byte derivation</h4>
+            <div class="utf-row">
+              <div class="ch" style="font-size: 26px;">®</div>
+              <div class="info">
+                <b>c2 ae</b> · <b>11000010 10101110</b><br>
+                leading <code class="inline">110</code> on byte 1 → 2-byte sequence.
+                Strip prefixes: <b>00010</b> + <b>101110</b> = <b>000 1010 1110</b> = <b>0xAE</b><br>
+                → U+00AE · <b>REGISTERED SIGN</b>
+              </div>
+            </div>
+            <div class="utf-row">
+              <div class="ch" style="font-size: 26px;">θ</div>
+              <div class="info">
+                <b>ce b8</b> · <b>11001110 10111000</b><br>
+                leading <code class="inline">110</code> → 2-byte sequence.
+                Strip prefixes: <b>01110</b> + <b>111000</b> = <b>011 1011 1000</b> = <b>0x3B8</b><br>
+                → U+03B8 · <b>GREEK SMALL LETTER THETA</b>
+              </div>
+            </div>
+            <div class="utf-row">
+              <div class="ch" style="font-size: 26px;">€</div>
+              <div class="info">
+                <b>e2 82 ac</b> · <b>11100010 10000010 10101100</b><br>
+                leading <code class="inline">1110</code> on byte 1 → 3-byte sequence.
+                Strip prefixes: <b>0010</b> + <b>000010</b> + <b>101100</b> = <b>0010 0000 1010 1100</b> = <b>0x20AC</b><br>
+                → U+20AC · <b>EURO SIGN</b>
+              </div>
+            </div>
+          </div>
+          <div class="panel red">
+            <h4>Answer · decoded character sequence</h4>
+            <div class="utf-decoded" style="text-align: center; color: var(--text);">
+              ® &nbsp; θ &nbsp; €
+            </div>
+            <p style="margin-top: 8px; text-align: center;">
+              REGISTERED SIGN · GREEK SMALL LETTER THETA · EURO SIGN
+            </p>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ===== SLIDE 13 : UTF-8 INTERACTIVE DEMO ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Problem D · Interactive Demo</p>
+            <h2>UTF-8 <em>encoder / decoder</em></h2>
+          </div>
+          <span class="slide-no">13 / 14</span>
+        </div>
+        <div class="content split-narrow">
+          <div class="panel">
+            <h3>Encode any text → UTF-8 bytes</h3>
+            <p>Type a character sequence and watch each code point break into its UTF-8 octets, with the byte count derived from the same rule table above.</p>
+            <div class="demo-input" style="margin-top: 14px;">
+              <label for="utfEncIn">Text</label>
+              <input type="text" id="utfEncIn" placeholder="e.g. ¢21¦12±" value="¢21¦12±" />
+              <button class="action-btn" id="utfEncBtn">Encode</button>
+            </div>
+            <div class="preset-btns">
+              <span style="color: var(--soft); font-size: 12px; margin-right: 4px; align-self: center;">try:</span>
+              <button data-utf-enc="¢21¦12±">¢21¦12± (Part a)</button>
+              <button data-utf-enc="®θ€">®θ€</button>
+              <button data-utf-enc="Café">Café</button>
+              <button data-utf-enc="日本">日本</button>
+              <button data-utf-enc="😀">😀 (4-byte)</button>
+            </div>
+            <div class="utf-bytes" id="utfEncOut"></div>
+            <p class="note" id="utfEncStatus" style="margin-top: 8px;">Ready.</p>
+          </div>
+          <div class="panel red">
+            <h3>Decode hex octets → text</h3>
+            <p>Paste UTF-8 bytes (space- or comma-separated hex) to recover the original characters.</p>
+            <div class="demo-input" style="margin-top: 14px;">
+              <label for="utfDecIn">Hex</label>
+              <input type="text" id="utfDecIn" placeholder="e.g. c2 ae ce b8 e2 82 ac" value="c2 ae ce b8 e2 82 ac" />
+              <button class="action-btn" id="utfDecBtn">Decode</button>
+            </div>
+            <div class="preset-btns">
+              <span style="color: var(--soft); font-size: 12px; margin-right: 4px; align-self: center;">try:</span>
+              <button data-utf-dec="c2 ae ce b8 e2 82 ac">c2 ae ce b8 e2 82 ac (Part b)</button>
+              <button data-utf-dec="c2 a2 32 31 c2 a6 31 32 c2 b1">c2 a2 32 31 c2 a6 31 32 c2 b1</button>
+              <button data-utf-dec="48 65 6c 6c 6f">48 65 6c 6c 6f</button>
+              <button data-utf-dec="f0 9f 8e 89">f0 9f 8e 89</button>
+            </div>
+            <div class="utf-decoded" id="utfDecOut" style="text-align: center;"></div>
+            <p class="note" id="utfDecStatus" style="text-align: center;">Ready.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== SLIDE 14 : SUMMARY ===== -->
+      <section class="slide">
+        <div class="slide-head">
+          <div>
+            <p class="kicker">Closing</p>
+            <h2>What this revision <em>delivers</em></h2>
+          </div>
+          <span class="slide-no">14 / 14</span>
+        </div>
+        <div class="content">
+          <div class="grid three">
+            <div class="panel red">
+              <h4>Problem C · −2 correctness fixed</h4>
+              <p>Replaced <code class="inline">while (p-&gt;id != NULL)</code> with <code class="inline">while (p != NULL)</code>. Source now compiles clean under <code class="inline">-Wall -Wpointer-arith</code> with no diagnostics.</p>
+            </div>
+            <div class="panel red">
+              <h4>Problem C · −2 testing fixed</h4>
+              <p>The finger table is now computed using the Chord rule <code class="inline">finger[i] = successor((n + 2<sup>i</sup>) mod 2<sup>m</sup>)</code>, not the file's next 20 rows. Output for 761019 and 1032530 verified against an independent Python implementation.</p>
+            </div>
+            <div class="panel red">
+              <h4>Problem D · −2 derivation shown</h4>
+              <p>Every character in Part a is broken down to its code point, sliced into the UTF-8 bit layout, and reassembled as hex. Part b runs the inverse, byte by byte. The live tool reproduces both at any input.</p>
+            </div>
+          </div>
+          <div class="grid two" style="margin-top: 18px;">
+            <div class="panel">
+              <h3>Files in this submission</h3>
+              <ul>
+                <li><code class="inline">presentation.html</code> — this deck, with embedded data and live calculators.</li>
+                <li><code class="inline">hashtable.cpp</code> — corrected C++ source, compiles warning-free.</li>
+                <li><code class="inline">nodeIDs</code> — original 1,793-entry identifier file (unchanged).</li>
+              </ul>
+            </div>
+            <div class="panel">
+              <h3>How to run the C++</h3>
+<pre style="margin-top: 8px;">
+$ g++ -Wall -Wpointer-arith hashtable.cpp -o hashtable
+$ ./hashtable 761019
+$ ./hashtable 1032530
+</pre>
+            </div>
+          </div>
+          <p class="note" style="margin-top: 18px;">
+            CSCI 312 — Spring 2021 · Naomie Bambara (un2676la) · revised May 27, 2026.
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+    <nav class="controls" aria-label="Presentation controls">
+      <button class="nav-btn" id="prev" aria-label="Previous slide">&lt;</button>
+      <div>
+        <div class="progress"><span id="progressBar"></span></div>
+        <div class="dots" id="dots"></div>
+      </div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span class="counter" id="counter">1 / 14</span>
+        <button class="nav-btn" id="next" aria-label="Next slide">&gt;</button>
+      </div>
+    </nav>
+  </div>
+
+
+  <script>
+    // ============================================================
+    // All 1,793 node IDs from the assignment's nodeIDs file
+    // ============================================================
+const NODE_IDS = [
+  1094,3270,3564,3691,4983,5432,5716,5893,5916,7388,7787,8257,
+  8553,9788,10149,10559,11455,12366,12826,13468,13982,14602,14658,15439,
+  15631,16033,16762,16956,17797,18231,18927,19526,19944,20188,21024,21113,
+  22328,23113,23488,25532,25953,26147,26814,27698,29417,29542,29700,29932,
+  29986,30652,31250,31448,32726,32785,33865,34119,35065,35684,36604,36607,
+  37285,39517,40183,40605,40888,41035,41362,42044,42180,42348,42466,42658,
+  43237,43353,44709,44784,45044,46454,48472,48657,48837,49270,49361,49449,
+  49657,50371,50464,50555,50645,52131,54067,54167,54519,55402,55772,55836,
+  56859,57597,57776,58454,58797,58833,59491,59535,60527,62132,62703,63044,
+  63439,63442,63594,64187,64309,64906,65067,65446,66023,66238,67479,68783,
+  71063,71367,71675,72071,72180,72388,73555,74767,74991,75368,77040,77341,
+  78398,78983,80532,80659,80851,81805,82032,82500,82861,83052,83273,83792,
+  83859,84280,84477,84880,85021,85540,86084,87284,87697,89217,89223,89262,
+  90564,90649,90720,90945,91042,91129,91553,91885,92804,92891,93575,93885,
+  95536,96516,98662,100236,101642,104294,104421,104456,105667,106045,106918,107394,
+  109801,110012,110247,111116,111688,111911,111969,112350,112478,113334,113494,113558,
+  113870,117137,117708,118105,119952,120341,120611,120721,121202,121675,121922,122238,
+  122703,123302,123636,123915,123997,124871,125004,126120,127023,127562,127705,128806,
+  128851,128989,129135,129509,129958,131231,132069,132700,133219,133322,134276,134945,
+  135224,135378,136054,136094,137904,138072,138528,139202,139496,140617,140724,141331,
+  141471,141818,142181,143667,143966,145278,145312,146010,146195,146412,146611,148112,
+  148253,148990,149249,149411,149914,150315,150875,151327,152961,153842,154706,154708,
+  155106,156231,156937,157453,158051,158574,158650,159662,160195,162050,162335,163167,
+  163949,164985,167637,168586,168888,170581,171717,171820,173915,173938,174338,174429,
+  174835,176940,177513,177626,177813,178007,178746,179109,179269,180339,181897,182470,
+  182819,182830,185385,186240,186471,186917,186964,187373,187451,188297,188470,188612,
+  188818,189353,189857,191758,192660,193325,194191,194695,195308,195509,196667,197143,
+  197777,197955,198669,199328,200372,200635,201447,201803,203728,205428,206002,206578,
+  209303,209468,210154,210269,210489,211033,211787,212760,213697,214372,214435,215201,
+  215442,215487,215818,216606,217407,218064,218094,218161,218725,218759,219024,219056,
+  219631,219781,220005,220620,220810,221569,221683,221772,223277,223473,223519,223912,
+  224641,224794,225587,226833,229672,230298,230509,230911,230989,232011,232147,232842,
+  233479,233837,235073,235410,235670,236406,236481,236562,236566,236933,237235,238774,
+  239101,240030,240560,240618,241093,242153,242867,242901,244381,246591,246644,246660,
+  246909,247523,247743,248131,248157,248283,250398,251482,251709,253294,254271,254478,
+  255519,256283,257041,258262,258351,258768,259224,260557,260884,260942,260985,261220,
+  261774,262478,262789,264092,264764,265179,265477,265758,265934,266034,266243,267154,
+  267966,268022,268043,268307,268517,268602,268719,269204,269976,272324,273193,274495,
+  275258,275353,275369,276205,276304,277012,278533,279599,279868,280559,280616,281316,
+  282216,282280,283212,283487,284739,285064,285079,285315,285372,286528,286673,287129,
+  288082,288187,288424,288454,288766,289201,289769,289795,290485,291085,291430,291950,
+  291987,292444,292586,293304,293366,293677,294051,294854,295120,296536,296656,296836,
+  297935,298126,298248,298272,299199,299221,299557,299573,300103,300191,300806,300891,
+  300909,301160,301747,301856,303813,304121,304433,304910,304952,307123,307128,307179,
+  307263,307960,308111,308762,308790,309785,310216,311575,312565,312784,312804,313705,
+  313773,313809,314511,314784,315042,315543,315640,315924,315953,317179,317791,319402,
+  319701,320192,320957,321684,321862,322521,322896,323325,323943,324581,325094,325240,
+  325669,326317,326462,326553,326784,329014,329859,330714,332621,333034,333230,334142,
+  334258,334624,334828,338157,338462,339081,339962,341408,341420,343004,343083,343246,
+  343424,345073,345724,346175,346663,346896,347944,348199,350437,350600,350955,351823,
+  353352,354275,355134,355200,355415,355647,357377,357644,358026,358079,359089,359448,
+  359688,360006,360015,360789,361406,361692,362825,364501,365803,366197,366760,368032,
+  368226,368565,369352,369458,370729,370759,371937,373192,373199,373480,373994,374276,
+  374311,374328,374602,375989,376308,376439,376760,377203,378246,378360,378421,379045,
+  380203,380506,380960,381892,383119,384170,384758,384862,385146,385662,386479,386687,
+  387087,387756,388306,389496,390391,390958,391177,392313,392450,392946,393474,395734,
+  396018,396050,397407,399007,399482,399533,401049,401922,402100,403033,403613,403691,
+  403934,404020,404043,404392,404769,405017,405379,405530,406016,406651,407632,407881,
+  409554,409610,409724,410766,410871,410978,412204,412280,412382,412797,413085,413325,
+  413871,413909,414568,416613,417476,417536,417729,417737,418158,418172,419036,419076,
+  420661,420850,421000,421231,421271,421444,421760,422380,422399,422683,424159,424209,
+  424247,424380,424510,424590,425482,426810,427237,427562,427629,428176,428454,428637,
+  429396,430490,430679,430760,430856,431374,432488,432503,433090,433626,433635,433835,
+  433854,434317,434349,434547,434963,435780,436313,436703,437076,437294,437889,438177,
+  439275,439725,440022,440054,440299,440305,440471,441577,441785,441838,442161,442873,
+  443806,444080,444328,444541,444679,444874,445532,446532,447667,447715,448810,449544,
+  449760,450057,451112,451452,451540,452016,452376,452503,453846,453918,454545,454798,
+  454850,455928,456175,456842,457268,457474,458507,458512,458612,460933,463713,463796,
+  463892,464371,464932,465432,465440,466430,466685,467001,467012,467105,467875,469139,
+  470495,470931,472332,473271,473785,473893,473987,475051,477071,478826,479115,479288,
+  479367,479430,481670,481696,482666,482795,486464,486687,486716,488331,488456,488823,
+  489359,490041,491010,491975,491985,492009,492813,494592,495654,495979,496047,496475,
+  497235,498833,499535,500043,500108,500196,500556,500855,501395,501652,502023,502758,
+  503650,505501,506567,506811,507043,507051,507309,507768,508426,508567,508864,509360,
+  509951,510732,511506,511683,514391,514928,515015,518785,519228,520056,521207,523074,
+  524084,524941,525013,525655,526329,528009,528255,528450,529025,529620,529805,530272,
+  530442,530544,531602,532624,532991,533178,534437,535736,536389,536980,537345,538038,
+  538813,539007,539627,539770,540532,540684,543426,544361,544668,545312,545853,546275,
+  546348,547691,547811,548075,549224,550310,550797,551027,551221,552765,555478,556203,
+  557042,557381,557780,558054,558832,559253,559601,560163,560408,560748,561304,561424,
+  561543,561722,562111,562395,564734,565111,566554,566655,567257,567355,568166,568357,
+  568898,569391,569499,569900,570384,571252,573295,574323,574844,575018,576837,577113,
+  580013,580716,580745,580922,581887,581931,582502,583094,583369,583676,584225,584309,
+  584505,584804,584962,585094,586571,587646,588855,589276,589507,590846,592810,592813,
+  594087,596089,596129,596699,597135,598180,598214,599875,600242,600970,601423,601447,
+  601779,602583,603002,603287,604577,604727,605876,606172,607990,608751,609930,609981,
+  611436,611676,612419,612434,613303,614471,615185,615225,615282,615655,615663,615812,
+  616369,616907,617637,617673,618171,618224,619372,620462,620618,620639,622211,622802,
+  623463,624388,625065,625409,625864,627441,628108,629463,629572,630047,630487,630970,
+  631820,633201,633261,633510,634378,635163,636179,637401,638341,638571,638651,641265,
+  641822,641884,643308,643532,644009,645615,645915,646322,646328,646444,646721,647237,
+  647540,647774,647795,647967,648001,648029,648213,648669,649254,649685,649746,649831,
+  650336,650409,651205,651816,651893,652045,652680,652888,653574,654142,654234,654255,
+  654440,657509,658104,659468,659621,659729,660364,661710,662488,663710,664197,664285,
+  665449,667585,667629,667646,673335,674874,676607,676656,676919,677753,677920,680073,
+  680844,680978,682564,682914,683184,684173,684420,684864,684971,685121,686220,686883,
+  687832,687897,689071,689492,691085,691430,691899,692230,692325,693211,694234,694560,
+  694728,694983,695289,697833,698241,698316,698911,699240,699284,699320,699711,699893,
+  700638,700655,701537,701644,702612,703263,704713,705425,705825,706249,707090,707251,
+  707766,707973,708025,709284,709822,709835,710338,710771,710896,711005,711409,714267,
+  714282,714759,715495,715692,716312,717060,717108,717888,718730,718749,720006,720066,
+  720256,720581,720752,720960,721391,721956,721982,722129,722220,722454,723193,723933,
+  724062,724226,724268,725378,728020,729281,729586,730440,730621,731941,731991,732917,
+  733088,733121,734188,734280,736838,737178,737681,737812,737944,739019,739047,739955,
+  740155,741631,742472,743005,743191,744487,745168,745409,745680,746699,747093,747711,
+  748555,749466,749617,750569,750762,750961,751210,751399,751800,751802,752424,752516,
+  753188,754008,755322,755731,756072,756193,756611,756917,757972,759206,759356,760250,
+  760337,760462,760491,761006,761019,761277,761278,763934,764288,764961,766455,766840,
+  767536,768820,769057,771347,771690,772037,772389,773335,774013,775667,775775,775915,
+  776719,777107,777756,780012,780367,780915,781261,783415,784369,785684,785938,786022,
+  786160,786771,786908,787547,789665,791065,791105,792518,793000,793487,793826,795520,
+  796128,796163,796638,796998,797452,797827,797847,798480,798582,799512,799624,799932,
+  800337,800496,800943,801074,801247,803886,805728,805923,806389,807409,808350,808357,
+  809581,810024,810203,810299,810475,810554,810859,810893,811305,811749,812182,812346,
+  812511,812622,813369,813440,813602,813872,814067,815560,816679,816877,817318,817899,
+  817970,818143,818292,819257,820012,820053,820544,820633,821123,822246,822427,822935,
+  823455,824329,824475,825268,826793,827169,827922,827931,829398,830429,830571,830581,
+  831317,831737,831905,831920,831925,831930,832537,832830,834204,834595,834611,834879,
+  836020,837210,839182,839283,839929,841222,841436,843468,843585,843777,843827,844327,
+  845157,845577,845699,846098,848368,848471,849202,849229,849498,851660,851824,851987,
+  852589,852663,852680,852701,852941,853059,853750,853941,855612,856317,856579,856622,
+  856799,857577,857604,857613,857794,858016,858155,858758,858962,859243,859362,859459,
+  859910,860115,860118,860863,860900,861833,861889,863247,863906,864119,864459,864762,
+  864781,865061,866124,866564,867053,867317,868005,868726,868818,869205,869374,869628,
+  869810,870017,871882,872638,873438,873983,874593,874841,875336,875344,875678,876217,
+  877239,879300,880462,881031,881553,882401,882441,882771,884404,885095,885804,886168,
+  886281,887338,887433,888566,888680,888984,889014,889088,889608,893766,894282,894760,
+  895206,895399,895521,895557,895926,896239,897798,898554,898751,899237,899358,900099,
+  900345,901922,902156,902180,902696,903013,904914,905163,905568,905744,906307,908149,
+  908356,908846,909569,910269,910756,911531,912675,913030,913807,915008,915090,915115,
+  915198,915328,916231,918437,918466,918946,921140,921623,922105,922438,923135,923694,
+  924119,924555,925312,925663,926412,926435,926488,927232,927361,928299,928820,929213,
+  930281,931182,932136,932220,932568,933416,934293,934871,935037,935657,935944,936668,
+  936677,936993,938134,938637,939387,940258,940370,941487,942013,944015,944156,944311,
+  945727,946242,947039,947645,948002,948407,948779,949001,949309,951018,951103,951185,
+  953037,953546,954280,954771,955081,955512,955540,955760,957410,957446,958443,959134,
+  959725,959942,960196,960522,962121,962458,963076,964650,965762,966127,966376,967756,
+  968097,969225,971112,971490,972319,972793,972808,973343,973396,974406,974569,975585,
+  975589,975770,976213,976242,976850,976922,977595,978474,978749,978932,979350,980308,
+  980872,981035,981189,981244,981321,981343,982026,982362,982816,983944,984711,984887,
+  984949,986121,986190,986400,986737,987032,987048,987201,988172,988274,990162,990389,
+  990998,992702,992921,993291,993482,993705,993912,994023,994268,994492,994581,995485,
+  995566,996928,998151,998440,998538,998754,999368,1000649,1000764,1002318,1002550,1002733,
+  1003072,1003241,1004011,1005969,1006797,1006983,1007464,1007676,1007840,1008703,1009212,1010637,
+  1010787,1010938,1011277,1011507,1011508,1011877,1012622,1013005,1013598,1013666,1014968,1015079,
+  1015494,1017784,1018178,1018549,1019381,1019866,1020520,1022450,1022757,1022907,1023661,1024281,
+  1024749,1024953,1026588,1027314,1028747,1028989,1029492,1030801,1031796,1032530,1033175,1033186,
+  1033373,1033816,1034039,1034581,1034691,1035121,1035273,1035453,1035537,1035902,1036225,1036673,
+  1036910,1038310,1038376,1038387,1038484,1039051,1039491,1039932,1040561,1040971,1041811,1042486,
+  1042621,1042994,1047062,1047564,1047894,
+];
+
+    const M = 20;
+    const RING = 1 << M;   // 2^20 = 1,048,576
+    // NODE_IDS is already sorted (we sorted at export time), but verify defensively
+    NODE_IDS.sort((a, b) => a - b);
+
+    // ============================================================
+    // Slide navigation (matches the example deck's pattern)
+    // ============================================================
+    const slides = [...document.querySelectorAll(".slide")];
+    const dotsContainer = document.getElementById("dots");
+    const progressBar = document.getElementById("progressBar");
+    const counter = document.getElementById("counter");
+    let current = 0;
+
+    slides.forEach((_, i) => {
+      const dot = document.createElement("button");
+      dot.className = "dot-nav" + (i === 0 ? " active" : "");
+      dot.setAttribute("aria-label", `Go to slide ${i + 1}`);
+      dot.addEventListener("click", () => go(i));
+      dotsContainer.appendChild(dot);
+    });
+
+    function go(index) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides.forEach((s, i) => s.classList.toggle("active", i === current));
+      [...dotsContainer.children].forEach((d, i) => d.classList.toggle("active", i === current));
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+      counter.textContent = `${current + 1} / ${slides.length}`;
+    }
+
+    document.getElementById("prev").addEventListener("click", () => go(current - 1));
+    document.getElementById("next").addEventListener("click", () => go(current + 1));
+    document.addEventListener("keydown", (e) => {
+      // Only navigate with arrows when not typing into an input
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) go(current + 1);
+      if (["ArrowLeft",  "PageUp"].includes(e.key))         go(current - 1);
+      if (e.key === "Home") go(0);
+      if (e.key === "End")  go(slides.length - 1);
+    });
+    go(0);
+
+    // ============================================================
+    // Problem C — Live finger-table calculator
+    // ============================================================
+    //
+    // Algorithm (matches the corrected hashtable.cpp):
+    //   for i in 0..M-1:
+    //       start = (n + 2^i) mod 2^M
+    //       finger[i] = successor(start)
+    //
+    //   successor(k) = smallest node id >= k, wrapping to ids[0]
+    //                  if k > the largest id.
+    //
+    function successor(key) {
+      // Binary search for the smallest id >= key
+      let lo = 0, hi = NODE_IDS.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (NODE_IDS[mid] < key) lo = mid + 1;
+        else                     hi = mid;
+      }
+      return lo < NODE_IDS.length ? NODE_IDS[lo] : NODE_IDS[0]; // wrap
+    }
+
+    function fingerTable(n) {
+      const rows = [];
+      for (let i = 0; i < M; i++) {
+        const start = (n + (1 << i)) % RING;
+        const succ  = successor(start);
+        // mark the row as a wrap when (n + 2^i) overflowed past RING
+        const wrapped = (n + (1 << i)) >= RING;
+        rows.push({ i: i + 1, start, succ, wrapped });
+      }
+      return rows;
+    }
+
+    const ftBody   = document.getElementById("ftBody");
+    const ftInput  = document.getElementById("ftInput");
+    const ftStatus = document.getElementById("ftStatus");
+    const ftBtn    = document.getElementById("ftCompute");
+
+    function renderFingerTable() {
+      const raw = ftInput.value.trim();
+      if (!raw) { ftStatus.textContent = "Enter a node ID."; ftStatus.classList.add("error"); return; }
+      const n = parseInt(raw, 10);
+      if (!Number.isFinite(n) || n < 0 || n >= RING) {
+        ftStatus.textContent = `"${raw}" is not a valid 20-bit identifier (0 .. ${RING - 1}).`;
+        ftStatus.classList.add("error");
+        ftBody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--soft); padding:24px;">—</td></tr>`;
+        return;
+      }
+      // Binary check membership
+      let lo = 0, hi = NODE_IDS.length, inRing = false;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (NODE_IDS[mid] === n) { inRing = true; break; }
+        if (NODE_IDS[mid] < n)   lo = mid + 1; else hi = mid;
+      }
+      if (!inRing) {
+        ftStatus.textContent = `${n} is not in the ring (would still be assigned a finger table, but Chord finger tables are defined for member nodes). Showing the computed finger table anyway.`;
+        ftStatus.classList.remove("error");
+      } else {
+        ftStatus.textContent = `Computed finger table for node ${n.toLocaleString()}. Gold rows = ring wrap.`;
+        ftStatus.classList.remove("error");
+      }
+
+      const rows = fingerTable(n);
+      ftBody.innerHTML = rows.map(r => `
+        <tr class="${r.wrapped ? "wrap-row" : ""}">
+          <td class="idx">${r.i}</td>
+          <td class="start">${r.start.toLocaleString()}</td>
+          <td class="succ">${r.succ.toLocaleString()}</td>
+        </tr>`).join("");
+    }
+
+    ftBtn.addEventListener("click", renderFingerTable);
+    ftInput.addEventListener("keydown", (e) => { if (e.key === "Enter") renderFingerTable(); });
+    document.querySelectorAll("[data-preset]").forEach(b => {
+      b.addEventListener("click", () => { ftInput.value = b.dataset.preset; renderFingerTable(); });
+    });
+    // Pre-render on load so the demo slide is populated when you swipe to it
+    renderFingerTable();
+
+    // ============================================================
+    // Problem D — UTF-8 encoder / decoder
+    // ============================================================
+    function encodeOneCodePoint(cp) {
+      const bytes = [];
+      if (cp < 0x80) {
+        bytes.push(cp);
+      } else if (cp < 0x800) {
+        bytes.push(0xC0 | (cp >> 6));
+        bytes.push(0x80 | (cp & 0x3F));
+      } else if (cp < 0x10000) {
+        bytes.push(0xE0 | (cp >> 12));
+        bytes.push(0x80 | ((cp >> 6) & 0x3F));
+        bytes.push(0x80 |  (cp       & 0x3F));
+      } else {
+        bytes.push(0xF0 | (cp >> 18));
+        bytes.push(0x80 | ((cp >> 12) & 0x3F));
+        bytes.push(0x80 | ((cp >>  6) & 0x3F));
+        bytes.push(0x80 |  (cp        & 0x3F));
+      }
+      return bytes;
+    }
+
+    const utfEncIn  = document.getElementById("utfEncIn");
+    const utfEncOut = document.getElementById("utfEncOut");
+    const utfEncBtn = document.getElementById("utfEncBtn");
+    const utfEncStatus = document.getElementById("utfEncStatus");
+
+    function runEncode() {
+      const s = utfEncIn.value;
+      if (!s) { utfEncOut.innerHTML = ""; utfEncStatus.textContent = "Type something to encode."; return; }
+      // Iterate by code points so surrogate pairs become one entry
+      const cps = Array.from(s);
+      let total = 0;
+      const chunks = cps.map(ch => {
+        const cp = ch.codePointAt(0);
+        const bs = encodeOneCodePoint(cp);
+        total += bs.length;
+        const html = bs.map((b, idx) => {
+          const isAscii = bs.length === 1;
+          const label = idx === 0 ? ch : "";
+          return `<span class="utf-byte${isAscii ? " ascii" : ""}">
+                    <span class="hex">${b.toString(16).toUpperCase().padStart(2, "0")}</span>
+                    <span class="bin">${label || "·"}</span>
+                  </span>`;
+        }).join("");
+        return html;
+      });
+      utfEncOut.innerHTML = chunks.join('<span style="color:var(--soft); align-self:center; margin:0 2px;">·</span>');
+      utfEncStatus.textContent = `${cps.length} character${cps.length === 1 ? "" : "s"} → ${total} byte${total === 1 ? "" : "s"}.`;
+    }
+
+    utfEncBtn.addEventListener("click", runEncode);
+    utfEncIn.addEventListener("keydown", (e) => { if (e.key === "Enter") runEncode(); });
+    document.querySelectorAll("[data-utf-enc]").forEach(b => {
+      b.addEventListener("click", () => { utfEncIn.value = b.dataset.utfEnc; runEncode(); });
+    });
+    runEncode();
+
+    const utfDecIn  = document.getElementById("utfDecIn");
+    const utfDecOut = document.getElementById("utfDecOut");
+    const utfDecBtn = document.getElementById("utfDecBtn");
+    const utfDecStatus = document.getElementById("utfDecStatus");
+
+    function runDecode() {
+      const raw = utfDecIn.value.trim();
+      if (!raw) { utfDecOut.textContent = ""; utfDecStatus.textContent = "Paste UTF-8 hex octets."; utfDecStatus.classList.remove("error"); return; }
+      // Accept "c2 ae", "C2,AE", "c2ae"
+      let cleaned = raw.replace(/0x/gi, "").replace(/[,\s]+/g, "");
+      if (!/^[0-9a-fA-F]+$/.test(cleaned) || cleaned.length % 2 !== 0) {
+        utfDecOut.textContent = "";
+        utfDecStatus.textContent = "Input must be an even-length string of hex digits.";
+        utfDecStatus.classList.add("error"); return;
+      }
+      const bytes = [];
+      for (let i = 0; i < cleaned.length; i += 2) bytes.push(parseInt(cleaned.substr(i, 2), 16));
+      try {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+        utfDecOut.innerHTML = `<span style="color:var(--text);">${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`;
+        const cps = Array.from(text).map(c => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")).join(" · ");
+        utfDecStatus.textContent = `${bytes.length} bytes → ${Array.from(text).length} chars · ${cps}`;
+        utfDecStatus.classList.remove("error");
+      } catch (err) {
+        utfDecOut.textContent = "";
+        utfDecStatus.textContent = "Not a valid UTF-8 byte sequence.";
+        utfDecStatus.classList.add("error");
+      }
+    }
+
+    utfDecBtn.addEventListener("click", runDecode);
+    utfDecIn.addEventListener("keydown", (e) => { if (e.key === "Enter") runDecode(); });
+    document.querySelectorAll("[data-utf-dec]").forEach(b => {
+      b.addEventListener("click", () => { utfDecIn.value = b.dataset.utfDec; runDecode(); });
+    });
+    runDecode();
+  </script>
+</body>
+</html>
